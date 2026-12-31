@@ -60,6 +60,21 @@ static VkResult check_create_info(const VkDeviceCreateInfo *info)
 	return device_exists ? VK_ERROR_TOO_MANY_OBJECTS : VK_SUCCESS;
 }
 
+static bool make_locks(struct VkDevice_T *device)
+{
+	pthread_mutexattr_t recursive;
+	if (pthread_mutexattr_init(&recursive) != 0)
+		return false;
+	bool made = pthread_mutexattr_settype(&recursive, PTHREAD_MUTEX_RECURSIVE) == 0 &&
+		pthread_mutex_init(&device->queue.lock, &recursive) == 0;
+	(void)pthread_mutexattr_destroy(&recursive);
+	if (made && pthread_mutex_init(&device->shaders_lock, NULL) != 0) {
+		(void)pthread_mutex_destroy(&device->queue.lock);
+		made = false;
+	}
+	return made;
+}
+
 VKAPI_ATTR VkResult VKAPI_CALL vkCreateDevice(VkPhysicalDevice physicalDevice, const VkDeviceCreateInfo *pCreateInfo,
 	const VkAllocationCallbacks *pAllocator, VkDevice *pDevice)
 {
@@ -72,7 +87,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateDevice(VkPhysicalDevice physicalDevice, c
 	struct VkDevice_T *const device = v4x_host_alloc(allocator, sizeof *device, VK_SYSTEM_ALLOCATION_SCOPE_DEVICE);
 	if (!device)
 		return VK_ERROR_OUT_OF_HOST_MEMORY;
-	if (pthread_mutex_init(&device->shaders_lock, NULL) != 0) {
+	if (!make_locks(device)) {
 		v4x_host_free(allocator, device);
 		return VK_ERROR_INITIALIZATION_FAILED;
 	}
@@ -80,6 +95,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateDevice(VkPhysicalDevice physicalDevice, c
 	if (!NT_SUCCESS(status)) {
 		xsdk_log_write("vulkan4xenon: xsdk_gpu_open failed: 0x%08X", (unsigned)status);
 		(void)pthread_mutex_destroy(&device->shaders_lock);
+		(void)pthread_mutex_destroy(&device->queue.lock);
 		v4x_host_free(allocator, device);
 		return VK_ERROR_INITIALIZATION_FAILED;
 	}
@@ -94,6 +110,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateDevice(VkPhysicalDevice physicalDevice, c
 		if (!NT_SUCCESS(closed))
 			xsdk_log_write("vulkan4xenon: xsdk_gpu_close failed: 0x%08X", (unsigned)closed);
 		(void)pthread_mutex_destroy(&device->shaders_lock);
+		(void)pthread_mutex_destroy(&device->queue.lock);
 		v4x_host_free(allocator, device);
 		return blit;
 	}
@@ -128,6 +145,7 @@ VKAPI_ATTR void VKAPI_CALL vkDestroyDevice(VkDevice device, const VkAllocationCa
 		xsdk_log_write("vulkan4xenon: xsdk_gpu_close failed: 0x%08X", (unsigned)status);
 	device_exists = false;
 	v4x_shader_release(device);
+	(void)pthread_mutex_destroy(&device->queue.lock);
 	v4x_host_free(v4x_host_device_allocator(device, pAllocator), device);
 }
 

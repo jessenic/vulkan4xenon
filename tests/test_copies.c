@@ -824,15 +824,16 @@ static void check_properties(const Harness *harness)
 	const bool copied = vkGetPhysicalDeviceImageFormatProperties(harness->physical_device, VK_FORMAT_R8G8B8A8_UNORM,
 							VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_LINEAR, TRANSFER_USAGE, 0, &linear) == VK_SUCCESS &&
 		linear.maxMipLevels == 1;
-	const bool not_sampled =
+	const bool sampled =
 		vkGetPhysicalDeviceImageFormatProperties(harness->physical_device, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_TYPE_2D,
-			VK_IMAGE_TILING_LINEAR, VK_IMAGE_USAGE_SAMPLED_BIT, 0, &linear) == VK_ERROR_FORMAT_NOT_SUPPORTED;
+			VK_IMAGE_TILING_LINEAR, VK_IMAGE_USAGE_SAMPLED_BIT, 0, &linear) == VK_SUCCESS &&
+		linear.maxMipLevels == 1;
 	VkPhysicalDeviceProperties device;
 	vkGetPhysicalDeviceProperties(harness->physical_device, &device);
 	check(
-		"copies: formats of 8-bit channels blit and R32_SFLOAT doesn't; linear images of one level are copied, not "
+		"copies: formats of 8-bit channels blit and R32_SFLOAT doesn't; linear images of one level are copied and "
 		"sampled; an indirect command draws once",
-		formats && !(floats.optimalTilingFeatures & blits) && copied && not_sampled &&
+		formats && !(floats.optimalTilingFeatures & blits) && copied && sampled &&
 			device.limits.maxDrawIndirectCount == 1);
 	bool found = true;
 	for (uint32_t i = 0; i < sizeof step_2_commands / sizeof step_2_commands[0]; i++)

@@ -20,9 +20,43 @@ enum {
 	MEMORY_TYPE_CACHED = 1,
 	// Cache lines, so a copy's reads don't share a line with anything else.
 	CACHED_ALIGNMENT = 128,
+	// VK_EXT_external_memory_host's: an image's (image.c, IMAGE_ALIGNMENT).
+	IMPORT_ALIGNMENT = 4096,
 	// Copies from and to cached memory run on the CPU, so a buffer only copied to and from may take it.
 	TRANSFER_USAGE = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
 };
+
+// Where the kernel maps physical memory in 64 KB pages, as xsdk_gpu_alloc asks for, and above it the other views of it
+// (xenia:src/xenia/memory.cc, the heaps from vA0000000 on).
+static const uintptr_t PHYSICAL_FIRST = 0xA0000000;
+
+// The host pointer pAllocateInfo imports, or NULL.
+static void *imported_pointer(const VkMemoryAllocateInfo *info)
+{
+	for (const VkBaseInStructure *next = info->pNext; next; next = next->pNext) {
+		if (next->sType == VK_STRUCTURE_TYPE_IMPORT_MEMORY_HOST_POINTER_INFO_EXT)
+			return ((const VkImportMemoryHostPointerInfoEXT *)next)->pHostPointer;
+	}
+	return NULL;
+}
+
+// Whether a pointer is into the write-combined physical memory xsdk_gpu_alloc gives, at IMPORT_ALIGNMENT.
+static bool importable(const void *pointer)
+{
+	return !((uintptr_t)pointer % IMPORT_ALIGNMENT) && (uintptr_t)pointer >= PHYSICAL_FIRST;
+}
+
+// The GPU reads xsdk_gpu_alloc's memory alone: type 0, and no type for another pointer.
+VKAPI_ATTR VkResult VKAPI_CALL vkGetMemoryHostPointerPropertiesEXT(VkDevice device,
+	VkExternalMemoryHandleTypeFlagBits handleType, const void *pHostPointer,
+	VkMemoryHostPointerPropertiesEXT *pMemoryHostPointerProperties)
+{
+	(void)device;
+	if (handleType != VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT || !importable(pHostPointer))
+		return VK_ERROR_INVALID_EXTERNAL_HANDLE;
+	pMemoryHostPointerProperties->memoryTypeBits = 1u << MEMORY_TYPE_GPU;
+	return VK_SUCCESS;
+}
 
 VKAPI_ATTR VkResult VKAPI_CALL vkAllocateMemory(VkDevice device, const VkMemoryAllocateInfo *pAllocateInfo,
 	const VkAllocationCallbacks *pAllocator, VkDeviceMemory *pMemory)
@@ -32,14 +66,21 @@ VKAPI_ATTR VkResult VKAPI_CALL vkAllocateMemory(VkDevice device, const VkMemoryA
 		return VK_ERROR_OUT_OF_DEVICE_MEMORY;
 	if (pAllocateInfo->allocationSize > UINT32_MAX)
 		return VK_ERROR_OUT_OF_DEVICE_MEMORY;
+	void *const imported = imported_pointer(pAllocateInfo);
+	if (imported && (type != MEMORY_TYPE_GPU || !importable(imported)))
+		return VK_ERROR_INVALID_EXTERNAL_HANDLE;
 	const VkAllocationCallbacks *const allocator = v4x_host_device_allocator(device, pAllocator);
 	DeviceMemory *const memory = v4x_host_alloc(allocator, sizeof *memory, VK_SYSTEM_ALLOCATION_SCOPE_OBJECT);
 	if (!memory)
 		return VK_ERROR_OUT_OF_HOST_MEMORY;
 	memory->size_bytes = (uint32_t)pAllocateInfo->allocationSize;
 	memory->cached = type == MEMORY_TYPE_CACHED;
-	memory->pointer =
-		memory->cached ? memalign(CACHED_ALIGNMENT, memory->size_bytes) : xsdk_gpu_alloc(memory->size_bytes);
+	memory->imported = imported != NULL;
+	if (imported)
+		memory->pointer = imported;
+	else
+		memory->pointer =
+			memory->cached ? memalign(CACHED_ALIGNMENT, memory->size_bytes) : xsdk_gpu_alloc(memory->size_bytes);
 	if (!memory->pointer) {
 		xsdk_log_write("vulkan4xenon: %u bytes of %s memory not allocated", (unsigned)memory->size_bytes,
 			memory->cached ? "cached" : "GPU");
@@ -58,7 +99,7 @@ VKAPI_ATTR void VKAPI_CALL vkFreeMemory(VkDevice device, VkDeviceMemory memory, 
 		return;
 	if (object->cached)
 		free((void *)(uintptr_t)object->pointer);
-	else
+	else if (!object->imported)
 		xsdk_gpu_free(object->pointer);
 	v4x_host_free(v4x_host_device_allocator(device, pAllocator), object);
 }

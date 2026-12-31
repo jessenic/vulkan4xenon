@@ -54,6 +54,7 @@ static const Entry entries[] = {
 	ENTRY(vkGetDeviceQueue, SCOPE_DEVICE),
 	ENTRY(vkDeviceWaitIdle, SCOPE_DEVICE),
 	ENTRY(vkAllocateMemory, SCOPE_DEVICE),
+	ENTRY(vkGetMemoryHostPointerPropertiesEXT, SCOPE_DEVICE),
 	ENTRY(vkFreeMemory, SCOPE_DEVICE),
 	ENTRY(vkMapMemory, SCOPE_DEVICE),
 	ENTRY(vkUnmapMemory, SCOPE_DEVICE),

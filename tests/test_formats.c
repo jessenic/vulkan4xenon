@@ -1140,11 +1140,12 @@ static void check_properties(const Harness *harness)
 				VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, 0, &image) == VK_SUCCESS;
 		const bool linear =
 			vkGetPhysicalDeviceImageFormatProperties(harness->physical_device, spec->format, VK_IMAGE_TYPE_2D,
-				VK_IMAGE_TILING_LINEAR, VK_IMAGE_USAGE_TRANSFER_DST_BIT, 0, &image) == VK_SUCCESS;
+				VK_IMAGE_TILING_LINEAR, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, 0, &image) == VK_SUCCESS;
 		const VkFormatFeatureFlags sampled = filters(spec) ? filtered : VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
 		const VkFormatFeatureFlags drawn = attachment_features(spec->format);
 		const VkFormatFeatureFlags wanted = (compressed(spec) ? sampled : sampled | blits) | drawn;
-		const bool this_reported = properties.optimalTilingFeatures == wanted && !properties.linearTilingFeatures &&
+		const bool this_reported = properties.optimalTilingFeatures == wanted &&
+			properties.linearTilingFeatures == (compressed(spec) ? 0 : sampled) &&
 			attachment == (drawn != 0) && linear != compressed(spec);
 		if (!this_reported)
 			xsdk_log_write("formats: %s reports optimal features %08X, linear %08X", spec->name,

@@ -110,6 +110,8 @@ void test_run_time_index(const Harness *harness);
 void test_uploads(const Harness *harness);
 // Images one texel high, as palettes are, every texel drawn where it should be (milestone 14).
 void test_thin_textures(const Harness *harness);
+// Linear images over the title's own GPU memory, sampled (VK_EXT_external_memory_host).
+void test_imported_planes(const Harness *harness);
 // A D24S8 attachment stored by one pass, its memory read and its depth sampled by the next (milestone 14).
 void test_sampled_depth(const Harness *harness);
 // Stripes squeezed 8 to 1, sampled without anisotropy and with 16 (milestone 14).

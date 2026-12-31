@@ -16,7 +16,8 @@ enum {
 	// The samples a target takes (xsdk:include/xsdk/gpu.h, xsdk_gpu_set_targets_samples).
 	V4X_SAMPLE_COUNTS = VK_SAMPLE_COUNT_1_BIT | VK_SAMPLE_COUNT_2_BIT | VK_SAMPLE_COUNT_4_BIT,
 	// Linear images are only copied to and from.
-	V4X_LINEAR_IMAGE_USAGE = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+	V4X_LINEAR_IMAGE_USAGE =
+		VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
 	// Cube and 3D images are sampled and copied to and from, not drawn into (docs/ROADMAP.md, milestone 23).
 	V4X_CUBE_AND_3D_USAGE =
 		VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,

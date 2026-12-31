@@ -12,8 +12,9 @@ required minimums.
 ## Extensions
 
 - Instance: `VK_KHR_surface` and `VK_KHR_display`.
-- Device: `VK_KHR_swapchain`, and `VK_KHR_sampler_mirror_clamp_to_edge` for mirror clamp to edge (Samplers, milestone
-  23).
+- Device: `VK_KHR_swapchain`; `VK_KHR_sampler_mirror_clamp_to_edge` for mirror clamp to edge (Samplers, milestone 23);
+  and `VK_EXT_external_memory_host`, with the `VK_KHR_external_memory` it needs, to make images over memory from
+  `xsdk_gpu_alloc` (Device).
 - No layers.
 
 ## Functions
@@ -23,7 +24,7 @@ required minimums.
 | Instance | `vkCreateInstance`, `vkDestroyInstance`, `vkEnumerateInstanceExtensionProperties`, `vkEnumerateInstanceLayerProperties`, `vkGetInstanceProcAddr`, `vkEnumeratePhysicalDevices` |
 | Physical device | `vkGetPhysicalDeviceProperties`, `vkGetPhysicalDeviceFeatures`, `vkGetPhysicalDeviceQueueFamilyProperties`, `vkGetPhysicalDeviceMemoryProperties`, `vkGetPhysicalDeviceFormatProperties`, `vkGetPhysicalDeviceImageFormatProperties`, `vkGetPhysicalDeviceSparseImageFormatProperties`, `vkEnumerateDeviceExtensionProperties`, `vkEnumerateDeviceLayerProperties` |
 | Device | `vkCreateDevice`, `vkDestroyDevice`, `vkGetDeviceProcAddr`, `vkGetDeviceQueue`, `vkDeviceWaitIdle` |
-| Memory and buffers | `vkAllocateMemory`, `vkFreeMemory`, `vkMapMemory`, `vkUnmapMemory`, `vkFlushMappedMemoryRanges`, `vkInvalidateMappedMemoryRanges`, `vkGetDeviceMemoryCommitment`, `vkCreateBuffer`, `vkDestroyBuffer`, `vkGetBufferMemoryRequirements`, `vkBindBufferMemory`, `vkCreateBufferView`, `vkDestroyBufferView` |
+| Memory and buffers | `vkGetMemoryHostPointerPropertiesEXT`, `vkAllocateMemory`, `vkFreeMemory`, `vkMapMemory`, `vkUnmapMemory`, `vkFlushMappedMemoryRanges`, `vkInvalidateMappedMemoryRanges`, `vkGetDeviceMemoryCommitment`, `vkCreateBuffer`, `vkDestroyBuffer`, `vkGetBufferMemoryRequirements`, `vkBindBufferMemory`, `vkCreateBufferView`, `vkDestroyBufferView` |
 | Pipelines | `vkCreateShaderModule`, `vkDestroyShaderModule`, `vkCreatePipelineLayout`, `vkDestroyPipelineLayout`, `vkCreateGraphicsPipelines`, `vkCreateComputePipelines`, `vkDestroyPipeline`, `vkCreatePipelineCache`, `vkDestroyPipelineCache`, `vkGetPipelineCacheData`, `vkMergePipelineCaches` |
 | Images and samplers | `vkCreateImage`, `vkDestroyImage`, `vkGetImageMemoryRequirements`, `vkGetImageSparseMemoryRequirements`, `vkGetImageSubresourceLayout`, `vkBindImageMemory`, `vkCreateImageView`, `vkDestroyImageView`, `vkCreateSampler`, `vkDestroySampler` |
 | Descriptor sets | `vkCreateDescriptorSetLayout`, `vkDestroyDescriptorSetLayout`, `vkCreateDescriptorPool`, `vkDestroyDescriptorPool`, `vkResetDescriptorPool`, `vkAllocateDescriptorSets`, `vkFreeDescriptorSets`, `vkUpdateDescriptorSets` |
@@ -496,12 +497,19 @@ Some are there to refuse, as the features they need aren't reported. Each logs w
   on each side and one level, so `maxImageArrayLayers` is a cube's 6.
 - **Deviation:** a linear filter at a cube face's edge stays inside the face, where Vulkan blends in the face beside it:
   Xenos likely has no seamless cube filtering (xenia:src/xenia/gpu/ucode.h:592-593). Not checked on the console.
-- Linear images: one level of an uncompressed format, only copied to and from, which they're for, as xsdk's linear
-  textures are one level (xsdk:src/texture.c). Their rows start a whole 256 bytes apart, as Xenos's linear textures need
+- Linear images: one level of an uncompressed format, sampled and copied to and from, as xsdk's linear textures are one
+  level (xsdk:src/texture.c). Their rows start a whole 256 bytes apart, as Xenos's linear textures need
   (xenia:src/xenia/gpu/xenos.h:1179-1181), and `vkGetImageSubresourceLayout` gives that pitch, offset 0 and the rows'
   size; for an optimal image, which is invalid use, it gives zeros. `vkGetPhysicalDeviceImageFormatProperties` takes
-  linear tiling for those usages alone, one level; the formats report no linear tiling features, which copies don't
-  need.
+  linear tiling for those usages alone, one level, and the formats' linear tiling features are sampling's, as for
+  optimal tiling.
+- **Imported memory** (`VK_EXT_external_memory_host`): `vkAllocateMemory` with a host pointer from `xsdk_gpu_alloc`,
+  4 KB aligned, of memory type 0; the CPU's own memory isn't the GPU's to read, so other pointers get
+  `VK_ERROR_INVALID_EXTERNAL_HANDLE`. `vkFreeMemory` leaves the memory to the app. 4096 is
+  `minImportedHostPointerAlignment`, which there's no `vkGetPhysicalDeviceProperties2` to ask for. An app whose GPU
+  work outside the layer writes the memory invalidates it (`xsdk_gpu_invalidate`) after, before the layer samples it.
+- **Sharing the GPU:** `v4x_queue_lock` and `v4x_queue_unlock` (include/vulkan4xenon.h) let a title queue work of its
+  own through xsdk between the layer's submits, from any thread.
 - Colour attachment images are of the formats Formats lists as colour attachments, with one level, at any size. One
   16 texels or less on a side has its texture's packed mips off (`xsdk_texture_base_at_corner`), so its base sits at
   the corner, where a resolve writes and the console reads it, not in the packed mip tail, where a resolve can't write

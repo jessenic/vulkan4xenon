@@ -149,6 +149,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkQueuePresentKHR(VkQueue queue, const VkPresentI
 {
 	const uint32_t began = v4x_profile_call_start();
 	VkResult result = VK_SUCCESS;
+	v4x_queue_lock(queue);
 	for (uint32_t i = 0; i < pPresentInfo->swapchainCount; i++) {
 		Swapchain *const swapchain = v4x_object(pPresentInfo->pSwapchains[i]);
 		VkResult presented = VK_SUCCESS;
@@ -164,6 +165,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkQueuePresentKHR(VkQueue queue, const VkPresentI
 			result = presented;
 	}
 	v4x_queue_forget_system_draws(queue);
+	v4x_queue_unlock(queue);
 	v4x_profile_call_end(V4X_PROFILE_CALL_PRESENT, began);
 	v4x_profile_present();
 	return result;

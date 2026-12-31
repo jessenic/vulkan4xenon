@@ -145,7 +145,7 @@ static VkResult check_create_info(const VkImageCreateInfo *info)
 	if (info->tiling == VK_IMAGE_TILING_LINEAR &&
 		(info->mipLevels != 1 || (info->usage & ~(VkImageUsageFlags)V4X_LINEAR_IMAGE_USAGE) ||
 			v4x_format(info->format)->compressed))
-		return v4x_host_unsupported("linear images other than one uncompressed level, only copied to and from");
+		return v4x_host_unsupported("linear images other than one uncompressed level, sampled and copied");
 	const bool multisampled = info->samples != VK_SAMPLE_COUNT_1_BIT;
 	if ((info->usage & ~(VkImageUsageFlags)(multisampled ? V4X_MULTISAMPLED_USAGE : V4X_IMAGE_USAGE)) ||
 		(multisampled && !(info->usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)))

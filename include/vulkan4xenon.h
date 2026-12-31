@@ -103,6 +103,13 @@ typedef struct {
 
 V4xShaderCounts v4x_shader_counts(void);
 
+// For a title that also gives the GPU work through xsdk, from another thread or this one: between these, vkQueueSubmit,
+// vkQueuePresentKHR, vkQueueWaitIdle and vkDeviceWaitIdle on another thread wait. The title's own work sets every state
+// it draws with, writes nothing into eDRAM and leaves the loop constants alone, as the layer keeps count of those; it
+// ends with xsdk_gpu_fence.
+void v4x_queue_lock(VkQueue queue);
+void v4x_queue_unlock(VkQueue queue);
+
 // What render passes did to eDRAM since the device was made: images drawn back for a load op, and resolves made to
 // clear for a clear op, each where eDRAM didn't already hold what the pass begins with; resolves passes' ends put off,
 // as nothing read the image before its next pass, and those made later all the same.

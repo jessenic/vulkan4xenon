@@ -46,6 +46,8 @@ static const float timestamp_period_ns = 1000.0f / 498.75f;
 static const VkExtensionProperties device_extensions[] = {
 	{ VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_SWAPCHAIN_SPEC_VERSION },
 	{ VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME, VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_SPEC_VERSION },
+	{ VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME, VK_KHR_EXTERNAL_MEMORY_SPEC_VERSION },
+	{ VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_SPEC_VERSION },
 };
 
 VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceProperties(
@@ -176,7 +178,8 @@ VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceMemoryProperties(
 	};
 }
 
-// No format has linear tiling features, which copies don't need. textureCompressionBC stays false, as it promises BC4
+// Linear images are sampled where xsdk lays the format's rows out as Xenos reads them: the uncompressed ones, their
+// optimal images' sampling features alone. textureCompressionBC stays false, as it promises BC4
 // to BC7 too; Vulkan has each BC format's features read here instead.
 VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceFormatProperties(
 	VkPhysicalDevice physicalDevice, VkFormat format, VkFormatProperties *pFormatProperties)
@@ -186,6 +189,9 @@ VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceFormatProperties(
 	const V4xFormat *const image = v4x_format(format);
 	if (image)
 		pFormatProperties->optimalTilingFeatures = image->features;
+	if (image && !image->compressed)
+		pFormatProperties->linearTilingFeatures = image->features &
+			(VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
 	// Sampled, its depth in red, filtered linearly; vulkan4xenon_test's shadow check tries the filter on the console.
 	if (format == VK_FORMAT_D24_UNORM_S8_UINT)
 		pFormatProperties->optimalTilingFeatures = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT |

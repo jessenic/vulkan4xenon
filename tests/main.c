@@ -68,6 +68,7 @@ int main(void)
 		test_run_time_index(&harness);
 		test_uploads(&harness);
 		test_thin_textures(&harness);
+		test_imported_planes(&harness);
 		test_sampled_depth(&harness);
 		test_anisotropy(&harness);
 		test_aurora_points(&harness);

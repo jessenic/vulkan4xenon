@@ -199,6 +199,8 @@ typedef struct {
 
 struct VkQueue_T {
 	VkDevice device;
+	// Held while the ring is written (v4x_queue_lock); recursive, as a device's wait is its queue's.
+	pthread_mutex_t lock;
 	// Colour targets wherever passes placed them (queue.c, place_colors), newest first; during a pass, its target i's
 	// at i.
 	EdramPart colors[V4X_EDRAM_COLORS];
@@ -256,6 +258,8 @@ typedef struct {
 	uint32_t size_bytes;
 	// The CPU's cached memory, which the GPU never reads: transfer-source buffers' alone (docs/SUPPORT.md).
 	bool cached;
+	// The app's own, from xsdk_gpu_alloc, imported (VK_EXT_external_memory_host): freeing this leaves it.
+	bool imported;
 } DeviceMemory;
 
 typedef struct {
