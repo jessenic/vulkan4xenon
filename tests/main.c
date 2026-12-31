@@ -64,6 +64,7 @@ int main(void)
 		test_render_to_texture(&harness);
 		test_edram_parts(&harness);
 		test_gpu_uploads(&harness);
+		test_plane_rows(&harness);
 		test_cpu_mips(&harness);
 		test_run_time_index(&harness);
 		test_uploads(&harness);
