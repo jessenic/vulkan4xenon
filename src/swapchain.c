@@ -165,8 +165,8 @@ VKAPI_ATTR VkResult VKAPI_CALL vkQueuePresentKHR(VkQueue queue, const VkPresentI
 			result = presented;
 	}
 	v4x_queue_forget_system_draws(queue);
-	v4x_queue_unlock(queue);
 	v4x_profile_call_end(V4X_PROFILE_CALL_PRESENT, began);
-	v4x_profile_present();
+	v4x_profile_present();  // may wait for a fence it writes
+	v4x_queue_unlock(queue);
 	return result;
 }
